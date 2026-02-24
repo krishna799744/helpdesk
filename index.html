@@ -1,0 +1,328 @@
+ <!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Digital Helpdesk</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial}
+body{background:#f2f6f9}
+
+/* LOGIN */
+#loginPage{
+height:100vh;
+display:flex;
+justify-content:center;
+align-items:center;
+background:linear-gradient(135deg,#1e3c72,#2a5298);
+}
+
+.login-box{
+background:#fff;
+padding:35px;
+width:350px;
+border-radius:10px;
+text-align:center;
+}
+
+input{
+width:100%;
+padding:10px;
+margin:10px 0;
+border:1px solid #ccc;
+border-radius:6px;
+}
+
+button{
+padding:10px 15px;
+border:none;
+border-radius:6px;
+cursor:pointer;
+}
+
+/* MAIN */
+#mainPage{display:none;}
+
+.hero{
+background:#0f6c8d;
+color:white;
+text-align:center;
+padding:40px;
+}
+
+.share{background:#ffc107}
+.logout{background:white;color:#0f6c8d}
+
+.container{width:90%;max-width:1000px;margin:auto}
+
+.card{
+background:white;
+margin:20px 0;
+padding:20px;
+border-radius:10px;
+box-shadow:0 4px 10px rgba(0,0,0,.1);
+}
+
+textarea{
+width:100%;
+height:90px;
+margin:10px 0;
+padding:10px;
+}
+
+.myComplaints{
+background:#fff;
+margin:20px;
+padding:15px;
+border-radius:10px;
+}
+
+.complaint{
+border-bottom:1px solid #ddd;
+padding:8px;
+}
+
+#qrBox{
+display:none;
+text-align:center;
+background:white;
+margin:20px auto;
+padding:20px;
+width:250px;
+border-radius:10px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="loginPage">
+<div class="login-box">
+<h2>Smart Digital Helpdesk</h2>
+
+<input id="username" placeholder="Username">
+<input id="password" type="password" placeholder="Password">
+
+<button onclick="login()">Login</button>
+
+<p>User → user / 1234</p>
+<p>Admin → admin / admin</p>
+
+<p id="error" style="color:red"></p>
+</div>
+</div>
+
+<!-- MAIN -->
+<div id="mainPage">
+
+<div class="hero">
+<h2>Urban Utility Complaint Portal</h2>
+<div id="welcomeUser"></div>
+
+<button class="share" onclick="sharePage()">Share Link</button>
+<button class="share" onclick="generateQR()">QR</button>
+<button class="logout" onclick="logout()">Logout</button>
+</div>
+
+<div id="qrBox">
+<h3>Scan QR</h3>
+<div id="qrcode"></div>
+</div>
+
+<div class="container">
+
+<div class="card">
+<h3>💧 Water Problem</h3>
+<textarea id="water"></textarea>
+<button onclick="submitComplaint('Water','water')">Submit</button>
+</div>
+
+<div class="card">
+<h3>⚡ Electricity Problem</h3>
+<textarea id="electric"></textarea>
+<button onclick="submitComplaint('Electricity','electric')">Submit</button>
+</div>
+
+</div>
+
+<!-- USER COMPLAINTS -->
+<div class="myComplaints">
+<h3>📋 My Complaints</h3>
+<div id="userComplaints"></div>
+</div>
+
+<!-- ADMIN -->
+<div class="myComplaints" id="adminPanel" style="display:none">
+<h3>🛠 Admin Dashboard</h3>
+<div id="adminComplaints"></div>
+</div>
+
+</div>
+
+<script>
+
+/* USERS */
+const users=[
+{username:"user",password:"1234",role:"user"},
+{username:"admin",password:"admin",role:"admin"}
+];
+
+/* LOGIN */
+function login(){
+let u=username.value.trim();
+let p=password.value.trim();
+
+let user=users.find(x=>x.username===u && x.password===p);
+
+if(!user){
+error.innerText="Invalid Login";
+return;
+}
+
+localStorage.setItem("loggedUser",JSON.stringify(user));
+showMain(user);
+}
+
+/* SHOW MAIN */
+function showMain(user){
+loginPage.style.display="none";
+mainPage.style.display="block";
+
+welcomeUser.innerText="Welcome "+user.username;
+
+loadUserComplaints();
+
+if(user.role==="admin"){
+adminPanel.style.display="block";
+loadAdmin();
+}
+}
+
+/* AUTO LOGIN */
+window.onload=()=>{
+let user=JSON.parse(localStorage.getItem("loggedUser"));
+if(user) showMain(user);
+};
+
+/* LOGOUT */
+function logout(){
+localStorage.clear();
+location.reload();
+}
+
+/* SHARE FIX */
+function sharePage(){
+
+let url=window.location.href;
+
+if(url.startsWith("file")){
+alert("⚠ First upload this site online (GitHub Pages / Netlify). Then share link.");
+return;
+}
+
+navigator.clipboard.writeText(url);
+alert("Link copied ✔");
+}
+
+/* QR */
+function generateQR(){
+qrBox.style.display="block";
+qrcode.innerHTML="";
+new QRCode(qrcode,{
+text:window.location.href,
+width:200,
+height:200
+});
+}
+
+/* DATABASE */
+function getDB(){
+return JSON.parse(localStorage.getItem("complaints")||"[]");
+}
+
+function saveDB(data){
+localStorage.setItem("complaints",JSON.stringify(data));
+}
+
+/* SUBMIT */
+function submitComplaint(service,id){
+
+let text=document.getElementById(id).value;
+if(!text) return alert("Enter complaint");
+
+let user=JSON.parse(localStorage.getItem("loggedUser"));
+let db=getDB();
+
+db.push({
+id:"CMP"+Date.now(),
+user:user.username,
+service,
+issue:text,
+status:"Pending"
+});
+
+saveDB(db);
+
+alert("Complaint Submitted ✅");
+
+document.getElementById(id).value="";
+
+loadUserComplaints();
+loadAdmin();
+}
+
+/* USER VIEW */
+function loadUserComplaints(){
+
+let user=JSON.parse(localStorage.getItem("loggedUser"));
+let db=getDB();
+
+userComplaints.innerHTML="";
+
+db.filter(c=>c.user===user.username)
+.forEach(c=>{
+userComplaints.innerHTML+=`
+<div class="complaint">
+<b>${c.service}</b> - ${c.issue}
+<br>Status: ${c.status}
+</div>`;
+});
+}
+
+/* ADMIN VIEW */
+function loadAdmin(){
+
+let db=getDB();
+adminComplaints.innerHTML="";
+
+db.forEach((c,i)=>{
+adminComplaints.innerHTML+=`
+<div class="complaint">
+<b>${c.user}</b> | ${c.service}<br>
+${c.issue}<br>
+Status:
+<select onchange="updateStatus(${i},this.value)">
+<option ${c.status=="Pending"?"selected":""}>Pending</option>
+<option ${c.status=="In Progress"?"selected":""}>In Progress</option>
+<option ${c.status=="Resolved"?"selected":""}>Resolved</option>
+</select>
+</div>`;
+});
+}
+
+function updateStatus(i,val){
+let db=getDB();
+db[i].status=val;
+saveDB(db);
+loadAdmin();
+loadUserComplaints();
+}
+
+</script>
+
+</body>
+</html>
